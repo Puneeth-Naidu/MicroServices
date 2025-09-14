@@ -1,0 +1,23 @@
+{
+  "name": "loyalty-service",
+  "version": "1.0.0",
+  "description": "Service for handling loyalty points and rewards",
+  "main": "app.js",
+  "scripts": {
+    "start": "node app.js",
+    "dev": "nodemon app.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "mysql2": "^3.6.0",
+    "mongoose": "^7.5.0",
+    "cors": "^2.8.5",
+    "axios": "^1.5.0"
+  },
+  "devDependencies": {
+    "nodemon": "^3.0.1"
+  },
+  "keywords": ["microservice", "loyalty", "points", "rewards"],
+  "author": "MMT Team",
+  "license": "MIT"
+}

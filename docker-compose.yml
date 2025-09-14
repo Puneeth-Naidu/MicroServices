@@ -1,0 +1,140 @@
+version: '3.8'
+
+services:
+  # Databases
+  mysql:
+    image: mysql:8.0
+    container_name: mmt_mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_DATABASE: mmt_ratings
+    ports:
+      - "3308:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./init-scripts:/docker-entrypoint-initdb.d
+    networks:
+      - mmt_network
+
+  mongodb:
+    image: mongo:6.0
+    container_name: mmt_mongodb
+    ports:
+      - "27018:27017"
+    volumes:
+      - mongodb_data:/data/db
+    networks:
+      - mmt_network
+
+  # Microservices
+  user-service:
+    build:
+      context: ./user-service
+      dockerfile: Dockerfile
+    container_name: user_service
+    ports:
+      - "3001:3001"
+    environment:
+      - NODE_ENV=development
+      - DB_HOST=mysql
+      - DB_PORT=3306
+      - DB_NAME=mmt_ratings
+      - DB_USER=root
+      - DB_PASSWORD=rootpassword
+    depends_on:
+      - mysql
+    networks:
+      - mmt_network
+
+  ratings-service:
+    build:
+      context: ./ratings-service
+      dockerfile: Dockerfile
+    container_name: ratings_service
+    ports:
+      - "3002:3002"
+    environment:
+      - NODE_ENV=development
+      - DB_HOST=mysql
+      - DB_PORT=3306
+      - DB_NAME=mmt_ratings
+      - DB_USER=root
+      - DB_PASSWORD=rootpassword
+    depends_on:
+      - mysql
+    networks:
+      - mmt_network
+
+  reviews-service:
+    build:
+      context: ./reviews-service
+      dockerfile: Dockerfile
+    container_name: reviews_service
+    ports:
+      - "3003:3003"
+    environment:
+      - NODE_ENV=development
+      - MONGODB_URI=mongodb://mongodb:27017/mmt_reviews
+    depends_on:
+      - mongodb
+    networks:
+      - mmt_network
+
+  loyalty-service:
+    build:
+      context: ./loyalty-service
+      dockerfile: Dockerfile
+    container_name: loyalty_service
+    ports:
+      - "3004:3004"
+    environment:
+      - NODE_ENV=development
+      - DB_HOST=mysql
+      - DB_PORT=3306
+      - DB_NAME=mmt_ratings
+      - DB_USER=root
+      - DB_PASSWORD=rootpassword
+      - MONGODB_URI=mongodb://mongodb:27017/mmt_reviews
+      - RATINGS_SERVICE_URL=http://ratings-service:3002
+      - REVIEWS_SERVICE_URL=http://reviews-service:3003
+    depends_on:
+      - mysql
+      - mongodb
+      - ratings-service
+      - reviews-service
+    networks:
+      - mmt_network
+
+  # React Frontend
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: mmt_frontend
+    ports:
+      - "3000:3000"
+    environment:
+      - REACT_APP_USER_SERVICE_URL=http://localhost:3001
+      - REACT_APP_RATINGS_SERVICE_URL=http://localhost:3002
+      - REACT_APP_REVIEWS_SERVICE_URL=http://localhost:3003
+      - REACT_APP_LOYALTY_SERVICE_URL=http://localhost:3004
+    depends_on:
+      user-service:
+        condition: service_started
+      ratings-service:
+        condition: service_started
+      reviews-service:
+        condition: service_started
+      loyalty-service:
+        condition: service_started
+    networks:
+      - mmt_network
+    restart: unless-stopped
+
+volumes:
+  mysql_data:
+  mongodb_data:
+
+networks:
+  mmt_network:
+    driver: bridge
